@@ -1,0 +1,16 @@
+name: FloquetJazz
+dependencies:
+        - python=3.9
+        - numpy
+        - scipy
+        - matplotlib
+        - pandas
+        - imageio
+        - notebook=7.0.8
+        - tomli
+        - line_profiler
+        - mpmath
+        - sympy
+        - tqdm
+        - ipywidgets
+        - tqdm

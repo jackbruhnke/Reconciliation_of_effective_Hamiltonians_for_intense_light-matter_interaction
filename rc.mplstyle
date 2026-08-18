@@ -1,0 +1,20 @@
+lines.linewidth : 1
+lines.markersize : 6
+font.family : StixGeneral
+mathtext.fontset : stix
+axes.grid : True
+axes.unicode_minus : True
+axes.labelsize : large
+axes.prop_cycle : cycler('color', ['E69F00', '56B4E9', '009E73', 'D55E00', '0072B2', 'CC79A7', 'F0E442', '000000'])
+xtick.labelsize : small
+ytick.labelsize : small
+grid.color : lightgrey
+grid.linewidth : .7
+grid.alpha : .7
+legend.fontsize : medium
+figure.figsize : 3.34, 2
+figure.subplot.left : 0.13
+figure.subplot.right : 0.97
+figure.subplot.bottom : 0.16
+figure.subplot.top : 0.88
+scatter.marker : .

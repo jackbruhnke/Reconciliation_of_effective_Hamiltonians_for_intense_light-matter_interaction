@@ -1,0 +1,291 @@
+Date Thu Nov 27 11:11:09 2025      
+Commit e96dbac3b7521723bbe656cc327a509ff147ae7e
+--- a/code/cissetup/docissetup.f90
++++ b/code/cissetup/docissetup.f90
+@@ -162,7 +162,7 @@
+-      breakpoint = breakpoint-2*kord ! Further back - is it enough?
++      breakpoint = breakpoint-3*kord ! Used to be - 2*kord
+--- a/code/cissetup/setuph_cmplx.f
++++ b/code/cissetup/setuph_cmplx.f
+@@ -10,8 +10,13 @@
+-      real*8 Z,Amul,Bmul,Cmul
++      real*8 Z,Amul,Bmul,Cmul,gpar,sgpar
++      logical useKlapisch
++      logical useKlapischYukawa
++      logical useKlapischGauss
++      logical useKlapischsGauss
++      logical useRubidium
+@@ -46,9 +51,22 @@
++      gpar = 10.D0 ! dummy value!
++      sgpar = 0.00000220444D0 ! real value!
++
++      useKlapisch=.false.
++      useKlapischYukawa=.false.
++      useKlapischGauss=.false.
++      useKlapischsGauss=.false.
++      useRubidium=.true.
++      if(useKlapisch) write(6,*) 'Klapisch potential is used...'
++      if(useKlapischYukawa) write(6,*) 'Klapisch-Yukawa potential...'
++      if(useKlapischGauss) write(6,*) 'Klapisch-Gauss potential...'
++      if(useKlapischsGauss) write(6,*) 'Klapisch-sGauss potential...'
++      if(useRubidium) write(6,*) 'Rubidium potential is used...'
+@@ -132,9 +150,44 @@
+-                    ri2= (cap_pot - Z/rr(ipoint))*Sp(i)*Sp(j) !!!! Added CAP
++                    if (useKlapisch) then
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 10.59D0*rr(ipoint)
++     :                        *exp(-1.725D0*rr(ipoint))
++     :                        +18.0D0*exp(-3.474D0*rr(ipoint))
++     :                      )/rr(ipoint))*Sp(i)*Sp(j)
++                    else if (useKlapischYukawa) then 
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 10.59D0*rr(ipoint)
++     :                        *exp(-1.725D0*rr(ipoint))
++     :                        +18.0D0*exp(-3.474D0*rr(ipoint))
++     :                      )*exp(-0.004D0*rr(ipoint))/rr(ipoint))
++     :                      *Sp(i)*Sp(j)
++                    else if (useKlapischGauss) then 
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 10.59D0*rr(ipoint)
++     :                        *exp(-1.725D0*rr(ipoint))
++     :                        +18.0D0*exp(-3.474D0*rr(ipoint))
++     :                      )*exp(-gpar*rr(ipoint)**2)/rr(ipoint))
++     :                      *Sp(i)*Sp(j)
++                    else if (useKlapischsGauss) then 
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 10.59D0*rr(ipoint)
++     :                        *exp(-1.725D0*rr(ipoint))
++     :                        +18.0D0*exp(-3.474D0*rr(ipoint))
++     :                      )*exp(-sgpar*rr(ipoint)**3)/rr(ipoint))
++     :                      *Sp(i)*Sp(j)
++                    else if (useRubidium) then
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 36.0D0*exp(-3.431D0*rr(ipoint)) 
++     :                       + 10.098D0*rr(ipoint)
++     :                       *exp(-1.611D0*rr(ipoint))
++     :                       )/rr(ipoint))*Sp(i)*Sp(j)
++                    else
++                      ri2 = (cap_pot - Z/rr(ipoint))*Sp(i)*Sp(j) !!!! Added CAP
++                    end if
+--- a/code/misc/class_CISBlocks.f90
++++ b/code/misc/class_CISBlocks.f90
+@@ -564,13 +564,18 @@ contains
++        logical useKlapisch
++        logical useRubidium
++        useKlapisch = .false.
++        useRubidium = .true.
++
+-        character(len=500)::cisfil_z_dat_r,cisfil_z_dat_i,cisfil_e
++        ! character(len=500)::cisfil_z_dat_r,cisfil_z_dat_i,cisfil_e
+@@ -582,9 +587,9 @@ contains
+-        write(cisfil_z_dat_r,'(a a13)')trim(folder),'/zBlock_r.dat'
+-        write(cisfil_z_dat_i,'(a a13)')trim(folder),'/zBlock_i.dat'
+-        write(cisfil_e,'(a a13)')trim(folder),'/energies.dat'
++        ! write(cisfil_z_dat_r,'(a a13)')trim(folder),'/zBlock_r.dat'
++        ! write(cisfil_z_dat_i,'(a a13)')trim(folder),'/zBlock_i.dat'
++        ! write(cisfil_e,'(a a13)')trim(folder),'/energies.dat'
+@@ -598,9 +603,9 @@ contains
+-            open(1111 ,file=trim(cisfil_e))
+-            open(1123, file=trim(cisfil_z_dat_r))
+-            open(1124, file=trim(cisfil_z_dat_i))
++            ! open(1111 ,file=trim(cisfil_e))
++            ! open(1123, file=trim(cisfil_z_dat_r))
++            ! open(1124, file=trim(cisfil_z_dat_i))
+@@ -611,17 +616,182 @@ contains
+-            write(1111,*) REAL(Ecis(0:ncis))
+-            write(1111,*) AIMAG(Ecis(0:ncis))
++            ! write(1111,*) REAL(Ecis(0:ncis))
++            ! write(1111,*) AIMAG(Ecis(0:ncis))
++            if (useKlapisch) then
++                ! POTASSIUM: SET SELECTED Z TO ZERO
++                zBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++                
++                zBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++
++                ! POTASSIUM: SET SELECTED Z_v TO ZERO
++                zvBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zvBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zvBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zvBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zvBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zvBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++                
++                zvBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zvBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zvBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zvBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zvBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zvBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zvBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zvBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++
++                ! POTASSIUM: SET SELECTED Z_l TO ZERO
++                zlBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zlBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zlBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zlBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zlBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zlBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++                
++                zlBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zlBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zlBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zlBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zlBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zlBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zlBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zlBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++            end if 
++
++            if (useRubidium) then
++                ! Rubidium: SET SELECTED Z TO ZERO
++                zBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++
++                zBlock(1,2)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4s to P
++                zBlock(2,1)%elements(:,3) = DCMPLX(0.d0,0.d0) ! P to 4s
++                
++                zBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++                
++                zBlock(2,1)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to >=2s
++                zBlock(1,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! >=2s to 4p
++                zBlock(2,3)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to D
++                zBlock(3,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! D to 4p
++
++                zBlock(3,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to P
++                zBlock(2,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 3d
++                zBlock(3,4)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to F
++                zBlock(4,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! F to 3d
++
++                ! Rubidium: SET SELECTED ZV TO ZERO
++                zvBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zvBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zvBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zvBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zvBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zvBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++
++                zvBlock(1,2)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4s to P
++                zvBlock(2,1)%elements(:,3) = DCMPLX(0.d0,0.d0) ! P to 4s
++                
++                zvBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zvBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zvBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zvBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zvBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zvBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zvBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zvBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++                
++                zvBlock(2,1)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to >=2s
++                zvBlock(1,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! >=2s to 4p
++                zvBlock(2,3)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to D
++                zvBlock(3,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! D to 4p
++
++                zvBlock(3,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to P
++                zvBlock(2,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 3d
++                zvBlock(3,4)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to F
++                zvBlock(4,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! F to 3d
++
++                ! Rubidium: SET SELECTED ZL TO ZERO
++                zlBlock(0,2)%elements = DCMPLX(0.d0,0.d0) ! 1s to P
++                zlBlock(2,0)%elements = DCMPLX(0.d0,0.d0) ! P to 1s
++
++                zlBlock(1,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2s to P
++                zlBlock(2,1)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 2s
++                
++                zlBlock(1,2)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3s to P
++                zlBlock(2,1)%elements(:,2) = DCMPLX(0.d0,0.d0) ! P to 3s
++
++                zlBlock(1,2)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4s to P
++                zlBlock(2,1)%elements(:,3) = DCMPLX(0.d0,0.d0) ! P to 4s
++                
++                zlBlock(2,1)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to >=2s
++                zlBlock(1,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! >=2s to 2p
++                zlBlock(2,3)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 2p to D
++                zlBlock(3,2)%elements(:,1) = DCMPLX(0.d0,0.d0) ! D to 2p
++                
++                zlBlock(2,1)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to >=2s
++                zlBlock(1,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! >=2s to 3p
++                zlBlock(2,3)%elements(2,:) = DCMPLX(0.d0,0.d0) ! 3p to D
++                zlBlock(3,2)%elements(:,2) = DCMPLX(0.d0,0.d0) ! D to 3p
++                
++                zlBlock(2,1)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to >=2s
++                zlBlock(1,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! >=2s to 4p
++                zlBlock(2,3)%elements(3,:) = DCMPLX(0.d0,0.d0) ! 4p to D
++                zlBlock(3,2)%elements(:,3) = DCMPLX(0.d0,0.d0) ! D to 4p
++
++                zlBlock(3,2)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to P
++                zlBlock(2,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! P to 3d
++                zlBlock(3,4)%elements(1,:) = DCMPLX(0.d0,0.d0) ! 3d to F
++                zlBlock(4,3)%elements(:,1) = DCMPLX(0.d0,0.d0) ! F to 3d
++
++
++            end if
++                    write(6,*)zBlock(jc,jd)%v,zBlock(jc,jd)%h,zBlock(jc,jd)%yn
+@@ -633,8 +803,8 @@ contains
+-                        write(1123,*)REAL(zBlock(jc,jd)%elements)
+-                        write(1124,*)AIMAG(zBlock(jc,jd)%elements)
++                        ! write(1123,*)REAL(zBlock(jc,jd)%elements)
++                        ! write(1124,*)AIMAG(zBlock(jc,jd)%elements)
+--- a/code/tdcismodule/docismodulediag.f90
++++ b/code/tdcismodule/docismodulediag.f90
+@@ -77,20 +77,24 @@ SUBROUTINE writeDiag()
++  OPEN(unit=4, file=outputdir//"m_quantumnumber.out") ! maybe change this to binary file once it's working with text files!
++  WRITE(4,*) 0
++    WRITE(4,*) cisqn(imax(ic),3)
++  CLOSE(4)
+--- a/code/tdcismodule/docismodulesurf.f90
++++ b/code/tdcismodule/docismodulesurf.f90
+@@ -51,7 +51,7 @@ iu=23
+-pop_sampling = 5
++pop_sampling = 50
+@@ -180,8 +180,11 @@ ELSE IF (gauge.eq.'l') THEN
+-CALL setupMatFromCblockAndEcis()
+-CALL diagandsort(ncis,mat,eig,eigvR,imax)
++! THE FOLLOWING IS ONLY NEEDED IF WE PROPAGATE WITH THE GROUND STATE (1s)
++!               WHICH IS STUPID IN POTASSIUM
++
++!CALL setupMatFromCblockAndEcis()
++!CALL diagandsort(ncis,mat,eig,eigvR,imax)
+@@ -365,7 +368,7 @@ SUBROUTINE writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populatio
+-  !CALL savewf(outputDir//"wf.dat", surfC, dsurfC)
++  CALL savewf(outputDir//"wf.dat", surfC, dsurfC)

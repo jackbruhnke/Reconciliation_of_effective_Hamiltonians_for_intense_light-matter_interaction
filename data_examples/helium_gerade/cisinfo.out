@@ -1,0 +1,121 @@
+Date Tue Jun 17 17:01:19 2025      
+Commit e96dbac3b7521723bbe656cc327a509ff147ae7e
+--- a/code/cissetup/setuph_cmplx.f
++++ b/code/cissetup/setuph_cmplx.f
+@@ -12,6 +12,7 @@
++      logical useKlapisch
+@@ -47,8 +48,10 @@
++      useKlapisch=.false.
++      if(useKlapisch) write(6,*) 'Klapisch potential is used...'
+@@ -132,9 +135,17 @@
+-                    ri2= (cap_pot - Z/rr(ipoint))*Sp(i)*Sp(j) !!!! Added CAP
++                    if (useKlapisch) then
++                      ri2 = (cap_pot - 
++     :                      (1.0D0 + 10.59D0*rr(ipoint)
++     :                        *exp(-1.725D0*rr(ipoint))
++     :                        +18.0D0*exp(-3.474D0*rr(ipoint))
++     :                      )/rr(ipoint))*Sp(i)*Sp(j)
++                    else
++                      ri2 = (cap_pot - Z/rr(ipoint))*Sp(i)*Sp(j) !!!! Added CAP
++                    end if 
+--- a/code/misc/class_CISBlocks.f90
++++ b/code/misc/class_CISBlocks.f90
+@@ -570,7 +570,7 @@ contains
+-        character(len=500)::cisfil_z_dat_r,cisfil_z_dat_i,cisfil_e
++        ! character(len=500)::cisfil_z_dat_r,cisfil_z_dat_i,cisfil_e
+@@ -582,9 +582,9 @@ contains
+-        write(cisfil_z_dat_r,'(a a13)')trim(folder),'/zBlock_r.dat'
+-        write(cisfil_z_dat_i,'(a a13)')trim(folder),'/zBlock_i.dat'
+-        write(cisfil_e,'(a a13)')trim(folder),'/energies.dat'
++        ! write(cisfil_z_dat_r,'(a a13)')trim(folder),'/zBlock_r.dat'
++        ! write(cisfil_z_dat_i,'(a a13)')trim(folder),'/zBlock_i.dat'
++        ! write(cisfil_e,'(a a13)')trim(folder),'/energies.dat'
+@@ -598,9 +598,9 @@ contains
+-            open(1111 ,file=trim(cisfil_e))
+-            open(1123, file=trim(cisfil_z_dat_r))
+-            open(1124, file=trim(cisfil_z_dat_i))
++            ! open(1111 ,file=trim(cisfil_e))
++            ! open(1123, file=trim(cisfil_z_dat_r))
++            ! open(1124, file=trim(cisfil_z_dat_i))
+@@ -611,8 +611,8 @@ contains
+-            write(1111,*) REAL(Ecis(0:ncis))
+-            write(1111,*) AIMAG(Ecis(0:ncis))
++            ! write(1111,*) REAL(Ecis(0:ncis))
++            ! write(1111,*) AIMAG(Ecis(0:ncis))
+@@ -633,8 +633,8 @@ contains
+-                        write(1123,*)REAL(zBlock(jc,jd)%elements)
+-                        write(1124,*)AIMAG(zBlock(jc,jd)%elements)
++                        ! write(1123,*)REAL(zBlock(jc,jd)%elements)
++                        ! write(1124,*)AIMAG(zBlock(jc,jd)%elements)
+--- a/code/tdcismodule/docismodulediag.f90
++++ b/code/tdcismodule/docismodulediag.f90
+@@ -77,20 +77,24 @@ SUBROUTINE writeDiag()
++  OPEN(unit=4, file=outputdir//"m_quantumnumber.out") ! maybe change this to binary file once it's working with text files!
++  WRITE(4,*) 0
++    WRITE(4,*) cisqn(imax(ic),3)
++  CLOSE(4)
+--- a/code/tdcismodule/docismodulesurf.f90
++++ b/code/tdcismodule/docismodulesurf.f90
+@@ -18,7 +18,7 @@ IMPLICIT NONE
+-INTEGER           :: i,iu
++INTEGER           :: i,iu,index1,index2
+@@ -32,7 +32,10 @@ INTEGER, DIMENSION(1:NC)           :: l,m,h
++DOUBLE COMPLEX, DIMENSION(:), ALLOCATABLE :: trunc_transform_alpha ! only for length gauge calculations?
++DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE :: stored_realamp ! only for length gauge calculations?
++DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE :: stored_imagamp ! only for length gauge calculations?
+@@ -51,7 +54,7 @@ iu=23
+-pop_sampling = 5
++pop_sampling = 1
+@@ -63,8 +66,21 @@ ALLOCATE(alpha(0:ncis),alpha0(0:ncis),alphaOld(0:ncis),alphaNew(0:ncis),&
+-ALLOCATE(stored_populations(1:INT(pop_sampling_inv * t%nodes),0:ncis))
++WRITE(6,*) 'before allocation'
++
++ALLOCATE(stored_populations(1:INT(pop_sampling_inv * t%nodes),0:20))
++WRITE(6,*) 'before allocation 2'
++ALLOCATE(trunc_transform_alpha(0:ncis))
++WRITE(6,*) 'before allocation 3'
++ALLOCATE(stored_realamp(1:INT(pop_sampling_inv * t%nodes),0:20))
++ALLOCATE(stored_imagamp(1:INT(pop_sampling_inv * t%nodes),0:20))
++WRITE(6,*) 'before allocation 4'
++stored_realamp = 0.D0 ! initiate to zero
++stored_imagamp = 0.D0 ! initiate to zero
++WRITE(6,*) 'before allocation 5'
++trunc_transform_alpha = DCMPLX(0.D0,0.D0) ! initiate to zero
++WRITE(6,*) 'after allocation'
+@@ -189,11 +205,18 @@ DO i=1,t%nodes ! i is the time index used to store simulation data
++  WRITE(6,*) 'before population and amplitude to array'
++
+-    stored_populations(INT(pop_sampling_inv*i),:) = abs(MATMUL(transpose(eigvR),alpha))**2
++    trunc_transform_alpha = MATMUL(transpose(eigvR),alpha)
++    stored_populations(INT(pop_sampling_inv*i),:) = abs( trunc_transform_alpha(0:20) )**2
++    stored_realamp(INT(pop_sampling_inv*i),:) = real( trunc_transform_alpha(0:20) )
++    stored_imagamp(INT(pop_sampling_inv*i),:) = aimag( trunc_transform_alpha(0:20) )
++  WRITE(6,*) 'after population and amplitude to array'
++
+@@ -337,12 +360,14 @@ storelocal=.true.
+-CALL writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populations, pop_sampling, pop_sampling_inv)
++CALL writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populations, stored_realamp, &
++               stored_imagamp, pop_sampling, pop_sampling_inv)
+-SUBROUTINE writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populations, pop_sampling, pop_sampling_inv)
++SUBROUTINE writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populations, &
++                     stored_realamp, stored_imagamp, pop_sampling, pop_sampling_inv)
+@@ -352,6 +377,8 @@ SUBROUTINE writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populatio
++  DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE  :: stored_realamp
++  DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE  :: stored_imagamp
+@@ -365,13 +392,13 @@ SUBROUTINE writeSurf(surfC, dsurfC, l, m, h, t, myLaser, gauge, stored_populatio
+-  !CALL savewf(outputDir//"wf.dat", surfC, dsurfC)
++  CALL savewf(outputDir//"wf.dat", surfC, dsurfC)
+-  CALL savePopulations(t, stored_populations, pop_sampling, pop_sampling_inv)
++  CALL savePopulations(t, stored_populations, stored_realamp, stored_imagamp, pop_sampling, pop_sampling_inv)
+@@ -564,24 +591,33 @@ SUBROUTINE saveEion(path, inputpath, h)
+-SUBROUTINE savePopulations(t, stored_populations, pop_sampling, pop_sampling_inv)
++SUBROUTINE savePopulations(t, stored_populations, stored_realamp, stored_imagamp, &
++                           pop_sampling, pop_sampling_inv)
++  DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE :: stored_realamp
++  DOUBLE PRECISION, DIMENSION(:,:), ALLOCATABLE :: stored_imagamp
++  OPEN(UNIT=175,FILE=outputdir//"amplitudes_real.dat")
++  OPEN(UNIT=176,FILE=outputdir//"amplitudes_imag.dat")
++    WRITE(175,*) t%x(pop_sampling*it), stored_realamp(it,:)
++    WRITE(176,*) t%x(pop_sampling*it), stored_imagamp(it,:)
++  close(175)
++  close(176)

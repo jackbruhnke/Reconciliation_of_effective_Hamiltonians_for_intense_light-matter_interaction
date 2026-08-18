@@ -1,0 +1,24 @@
+# Ignore everything at the repository root by default
+/*
+
+# Allow selected files
+!.gitignore
+!.gitattributes
+!README.md
+!rc.mplstyle
+!condaenv.yml
+
+!Helium1s3p.ipynb
+!RubidiumLinearPolarization.ipynb
+!minimalmodel.ipynb
+
+# Allow selected directories
+!LightAtomInteraction/
+!data_examples/
+!helium1s3p_diagonalization/
+!rubidium_diagonalization/
+
+# Ignore Python compiled artifacts everywhere
+**/__pycache__/
+**/*.py[co]
+**/*.cpython-*.pyc
