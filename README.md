@@ -16,3 +16,7 @@
 # Atomic parameters
 
 - The atomic parameters are taken from a non-public code solving the time-independent problem for rubidium with the SAE potential mentioned in the text, and the time-independent problem for helium using configuration-interaction singles.
+
+# DOI
+
+https://doi.org/10.5281/zenodo.22009587
