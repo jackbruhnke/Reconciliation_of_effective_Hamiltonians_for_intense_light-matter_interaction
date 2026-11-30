@@ -150,9 +150,15 @@ class EffectiveHamiltonianBuilder:
 
         if order > 2:
             # second order Omega^{(2)}
-            Omega_2 = (
-                self.QVQ_sparse @ Omega_terms[0] - Omega_terms[0] @ self.PVP
-            ) * multiply_energies
+            if pole_approximation:
+                Omega_2 = (
+                    self.QVQ_sparse @ Omega_terms[0]
+                ) * multiply_energies
+            else:
+                Omega_2 = (
+                    self.QVQ_sparse @ Omega_terms[0] - Omega_terms[0] @ self.PVP
+                ) * multiply_energies
+            
             Omega_terms.append(Omega_2)
             H_eff_terms.append(self.PVQ @ Omega_terms[1])  # third order H_eff
 
